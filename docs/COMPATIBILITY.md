@@ -5,6 +5,7 @@
 - Monster Hunter Stories 2: Wings of Ruin, Steam Windows x64, inspected executable version **1.6.1.0**.
 - Inspected executable SHA-256: `AC73BBA1019F09DE83CA8466C4856B3937E9D63972F5FBCA2BCBC670437B7DA9`.
 - Native Windows WPF desktop app. The downloadable build includes its .NET runtime; building requires the .NET 10 SDK. Matching native caption colors use Windows 11 support; older systems keep their supported frame behavior.
+- Native Studio works with every game text language the Steam build ships (English, Japanese, Simplified/Traditional Chinese, Korean, French, German, Italian, Spanish, Latin American Spanish, Brazilian Portuguese, Polish, Russian, Arabic). Its own menus follow the game's language for English, Japanese, Chinese and Korean, and use English otherwise.
 - Use in single-player. Multiplayer, console, emulated and altered-executable configurations are not supported targets.
 
 ## Live controls

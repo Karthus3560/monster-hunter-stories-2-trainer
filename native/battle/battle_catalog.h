@@ -1,20 +1,22 @@
 #pragma once
 #include <cstdio>
 #include <algorithm>
+#include "i18n.h"
 namespace catalog {
 constexpr unsigned Tabs=7, Capacity=5;
-constexpr const char* tabNames[]{"Survival","Power","Movement","Exploration","Rewards","Inventory","Egg Hunt"};
+constexpr unsigned tabNames[]{i18n::TabSurvival,i18n::TabPower,i18n::TabMovement,i18n::TabExploration,i18n::TabRewards,i18n::TabInventory,i18n::TabEggHunt};
 constexpr unsigned tabIcons[]{0,1,3,4,6,5,2};
-struct Row {int feature;unsigned count;unsigned values[3];const char* title;};
+// title is an i18n::Id; gameplay rows use Title0+feature.
+struct Row {int feature;unsigned count;unsigned values[3];unsigned title;};
 // Category order is independent from stable gameplay setting IDs.
 constexpr Row rows[Tabs][Capacity]={
- {{0,2,{0,1},"Rider health"},{1,2,{0,1},"Monstie health"},{3,2,{0,1},"Party hearts"},{9,3,{},"Damage taken"},{-1,0,{},""}},
- {{4,3,{},"Attack multiplier"},{2,2,{0,1},"Full Kinship"},{7,2,{0,1},"Kinship attack level"},{8,3,{},"Battle speed"},{5,2,{0,1},"Turn counter"}},
- {{10,3,{},"Walking & running"},{11,3,{},"Mounted speed"},{12,3,{},"Flying speed"},{13,3,{},"Swimming speed"},{14,3,{},"Egg carrying speed"}},
- {{15,2,{0,1},"Map radar"},{16,2,{0,1},"4x gathering range"},{17,2,{0,1},"Faster gathering"},{18,2,{0,1},"100% retreat"},{19,3,{},"Prayer Pot effect"}},
- {{6,3,{},"Battle EXP"},{21,3,{},"Gathering multiplier"},{22,3,{},"Battle loot multiplier"},{23,3,{},"Chest item multiplier"},{24,3,{},"Zenny reward multiplier"}},
- {{20,2,{0,1},"Preserve battle items"},{25,2,{0,1},"Preserve crafting materials"},{-1,0,{},""},{-1,0,{},""},{-1,0,{},""}},
- {{26,3,{},"Egg quality"},{27,3,{},"Den rarity"},{28,2,{0,1},"Prevent empty pulls"},{-1,0,{},""},{-1,0,{},""}}
+ {{0,2,{0,1},i18n::Title0},{1,2,{0,1},i18n::Title1},{3,2,{0,1},i18n::Title3},{9,3,{},i18n::Title9},{-1,0,{},i18n::Count}},
+ {{4,3,{},i18n::Title4},{2,2,{0,1},i18n::Title2},{7,2,{0,1},i18n::Title7},{8,3,{},i18n::Title8},{5,2,{0,1},i18n::Title5}},
+ {{10,3,{},i18n::Title10},{11,3,{},i18n::Title11},{12,3,{},i18n::Title12},{13,3,{},i18n::Title13},{14,3,{},i18n::Title14}},
+ {{15,2,{0,1},i18n::Title15},{16,2,{0,1},i18n::Title16},{17,2,{0,1},i18n::Title17},{18,2,{0,1},i18n::Title18},{19,3,{},i18n::Title19}},
+ {{6,3,{},i18n::Title6},{21,3,{},i18n::Title21},{22,3,{},i18n::Title22},{23,3,{},i18n::Title23},{24,3,{},i18n::Title24}},
+ {{20,2,{0,1},i18n::Title20},{25,2,{0,1},i18n::Title25},{-1,0,{},i18n::Count},{-1,0,{},i18n::Count},{-1,0,{},i18n::Count}},
+ {{26,3,{},i18n::Title26},{27,3,{},i18n::Title27},{28,2,{0,1},i18n::Title28},{-1,0,{},i18n::Count},{-1,0,{},i18n::Count}}
 };
 constexpr unsigned counts[]{4,5,5,5,5,2,3};
 inline bool adjustable(int f){return f==26||f==27||f==4||f==6||f==8||f==9||f==19||(f>=21&&f<=24)||(f>=10&&f<15);}
@@ -53,29 +55,17 @@ inline double attack(unsigned v){return 1.0+std::min(v,36u)*.25;}
 inline double exp(unsigned v){return 1.0+std::min(v,76u)*.25;}
 inline float speed(unsigned v){return 1.f+std::min(v,8u)*.25f;}
 inline float protection(unsigned v){return std::min(v,20u)*5.f;}
-inline const char* prayerHelp(unsigned effect){
- constexpr const char* descriptions[]{
-  "Off: stop maintaining a prayer and restore your previous Prayer Pot effect.",
-  "Training: increases EXP earned from battles, helping your party level up faster.",
-  "Gathering: improves your chance of finding rare items at gathering points.",
-  "Finding: improves your chance of finding eggs with rare genes. Does not guarantee a Rainbow Gene.",
-  "Lucky: adds battle-result bonus points, helping you earn better battle rewards.",
-  "Kinship: increases how quickly the Kinship Gauge fills during battle.",
-  "Adamant: reduces damage received from enemy attacks in battle.",
-  "Might: increases the damage your party deals to enemies in battle.",
-  "Recovery: restores some HP each turn during battle."
- };
- return descriptions[std::min(effect,8u)];
-}
+inline const char* prayerHelp(unsigned effect){return i18n::text(i18n::Prayer0+std::min(effect,8u));}
 inline void label(unsigned f,unsigned v,char* out,size_t length){
- if(f==4||f==6||f==8||(f>=10&&f<15)){double n=f==4?attack(v):f==6?exp(v):speed(v);snprintf(out,length,"%.2fx",n);}
- else if(f>=21&&f<=24){constexpr unsigned m[]{1,2,5,10};snprintf(out,length,"%ux",m[std::min(v,3u)]);}
- else if(f==26){constexpr const char* names[]{"Normal","Lucky","Very lucky","Best available","Rainbow"};snprintf(out,length,"%s",names[std::min(v,4u)]);}
- else if(f==27){constexpr const char* names[]{"Normal","Rare boost","Strong boost","Super-rare boost","All rare","Best unlocked"};snprintf(out,length,"%s",names[std::min(v,5u)]);}
- else if(f==19){constexpr const char* effects[]{"Off","Training","Gathering","Finding","Lucky","Kinship","Adamant","Might","Recovery"};snprintf(out,length,"%s",effects[std::min(v,8u)]);}
- else if(f==9)snprintf(out,length,"%u%%",100-std::min(v,20u)*5);
- else if(f==5)snprintf(out,length,"%s",v?"Turn 1":"Normal");
- else if(f==7)snprintf(out,length,"%s",v?"Level 3":"Normal");
- else snprintf(out,length,"%s",v?"On":"Off");
+ using namespace i18n;
+ if(f==4||f==6||f==8||(f>=10&&f<15)){double n=f==4?attack(v):f==6?exp(v):speed(v);format(out,length,"%.2fx",n);}
+ else if(f>=21&&f<=24){constexpr unsigned m[]{1,2,5,10};format(out,length,"%ux",m[std::min(v,3u)]);}
+ else if(f==26)copy(out,length,text(v==0?ValueNormal:Egg1+std::min(v,4u)-1));
+ else if(f==27)copy(out,length,text(v==0?ValueNormal:Den1+std::min(v,5u)-1));
+ else if(f==19)copy(out,length,text(v==0?ValueOff:Effect1+std::min(v,8u)-1));
+ else if(f==9)format(out,length,"%u%%",100-std::min(v,20u)*5);
+ else if(f==5)copy(out,length,text(v?ValueTurn1:ValueNormal));
+ else if(f==7)copy(out,length,text(v?ValueLevel3:ValueNormal));
+ else copy(out,length,text(v?ValueOn:ValueOff));
 }
 }

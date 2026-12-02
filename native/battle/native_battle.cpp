@@ -30,38 +30,6 @@ struct CampRow {int icon,route;void* label;unsigned char enabled;unsigned char p
 static_assert(sizeof(CampRow)==24);
 struct CampVector {CampRow* begin;CampRow* end;CampRow* capacity;};
 
-struct Option { const char* title; const char* help; };
-const Option options[battle::Count]={
- {"Rider health","Keep Rider and battle buddy at 9999 HP during battle."},
- {"Monstie health","Keep allied Monsties at 9999 HP during battle."},
- {"Full Kinship","Refill normal and mounted Kinship for both allied parties."},
- {"Party hearts","Keep both allied parties at three hearts during battle."},
- {"Attack multiplier","Adjust attack from 1x to 10x in 0.25x steps. Final damage depends on defense."},
- {"Turn counter","Normal progression or hold turn 1. Disabling resumes the counter."},
- {"Battle EXP","Adjust EXP from 1x to 20x in 0.25x steps. Set before defeating enemies."},
- {"Kinship attack level","Maintain mounted Level 3. Full Kinship is a separate control."},
- {"Battle speed","Adjust battle speed from 1x to 3x in 0.25x steps. Normal speed outside battle."},
- {"Incoming damage","Adjust damage taken from 100% to 0% in 5% steps. Applies NEXT battle; disable before saving."},
- {"Walking & running","Adjust on-foot speed from 1x to 3x in 0.25x steps. Set 1x to restore normal speed."},
- {"Mounted speed","Adjust ground riding and Dash speed from 1x to 3x. Does not change battle speed."},
- {"Flying speed","Adjust flight speed from 1x to 3x. Flight must be unlocked; take off to apply."},
- {"Swimming speed","Adjust water riding speed from 1x to 3x. Swimming must already be unlocked."},
- {"Egg carrying speed","Adjust egg carrying speed from 1x to 3x. Set 1x to restore normal speed."},
- {"Map radar","Reveal loaded material, egg and monster map markers in the current field."},
- {"4x gathering range","Reach ordinary plants, ore and insects from four times farther away. Eggs and chests stay normal."},
- {"Faster gathering","Play manual plant, ore and insect gathering animations at 4x speed. Press the normal gather button."},
- {"100% retreat","Defeated monsters retreat whenever allowed. Boss and story restrictions still apply. Enable before defeat."},
- {"Prayer Pot effect","Choose a permanent prayer; pot level sets its strength. Off restores the previous prayer. Separate from damage protection."},
- {"Preserve battle items","Keep ordinary healing and support items after battle use, using the desktop trainer method. Enable before using an item. Field and Growth use stay normal."},
- {"Gathering multiplier","Choose normal, 2x, 5x or 10x ordinary gathered materials. Enable before collecting. Battle and chest loot have separate controls."},
- {"Battle loot multiplier","Choose normal, 2x, 5x or 10x ordinary monster item rewards. Enable before defeating enemies."},
- {"Chest item multiplier","Multiply ordinary item rewards from supported chests. Enable before approaching or opening. Equipment, eggs, Bottle Caps and quest keys stay normal."},
- {"Zenny reward multiplier","Multiply earned Zenny when closing battle, quest or expedition results. Supported Zenny chests also scale. Purchases, sales and costs stay normal."},
- {"Preserve crafting materials","Restore ordinary ingredients consumed when closing Combine or committing equipment crafting/upgrades. Own the required materials first. Zenny costs remain normal."},
- {"Egg quality","Choose normal odds, boosted odds, highest available quality or Rainbow. Applies when eggs are generated in solo nests; Rainbow does not guarantee a Rainbow Gene."},
- {"Den rarity","Change newly generated field dens. Boosts respect unlocked den types; All rare selects rare dens, Best unlocked selects the highest unlocked tier. Travel to regenerate dens."},
- {"Prevent empty pulls","Disable the solo nest empty-pull chance. Off restores stock chances. Does not add egg slots or change monster species."},
-};
 int battleRows[studio::Capacity][3]{{1001,0,0},{1002,0,0},{1003,0,0},{1004,0,0},{1005,0,0},{1006,0,0}};
 using RowFn=void(__fastcall*)(void*,unsigned,unsigned);
 using PageFn=void(__fastcall*)(void*);
@@ -94,7 +62,7 @@ VoidFn originalReset;
 void log(const char* message){FILE* f=nullptr;_wfopen_s(&f,logPath.c_str(),L"ab");if(f){fprintf(f,"%llu %s\n",GetTickCount64(),message);fclose(f);}}
 void report(){FILE* f=nullptr;_wfopen_s(&f,statePath.c_str(),L"wb");if(f){
  unsigned active=0;for(auto& v:battle::settings)if(v)++active;
- fprintf(f,"{\"installed\":%s,\"nativeMenu\":true,\"campCard\":true,\"sessionOnly\":true,\"battleControls\":9,\"movementControls\":5,\"explorationControls\":5,\"rewardControls\":5,\"inventoryControls\":2,\"uiVersion\":37,\"convenienceControls\":3,\"eggHuntControls\":3,\"numericStyle\":\"text\",\"decorativeButtonObjects\":0,\"tabs\":8,\"modPageSelected\":%s,\"compatible\":%s,\"inBattle\":%s,\"active\":%u,\"setEvents\":%u,\"gameplayValuesWritten\":%llu,\"settings\":[",installed?"true":"false",modMode?"true":"false",battle::compatible?"true":"false",battle::inBattle?"true":"false",active,setters.load(),battle::writes.load());
+ fprintf(f,"{\"installed\":%s,\"nativeMenu\":true,\"campCard\":true,\"sessionOnly\":true,\"battleControls\":9,\"movementControls\":5,\"explorationControls\":5,\"rewardControls\":5,\"inventoryControls\":2,\"toolControls\":4,\"uiVersion\":38,\"gameLanguage\":\"%s\",\"studioLanguage\":\"%s\",\"convenienceControls\":3,\"eggHuntControls\":3,\"numericStyle\":\"text\",\"decorativeButtonObjects\":0,\"tabs\":8,\"modPageSelected\":%s,\"compatible\":%s,\"inBattle\":%s,\"active\":%u,\"setEvents\":%u,\"gameplayValuesWritten\":%llu,\"settings\":[",installed?"true":"false",kMenuText?kMenuText->code:"unknown",i18n::languageCodes[i18n::active()],modMode?"true":"false",battle::compatible?"true":"false",battle::inBattle?"true":"false",active,setters.load(),battle::writes.load());
  for(int i=0;i<battle::Count;++i)fprintf(f,"%s%u",i?",":"",battle::settings[i].load());fprintf(f,"],\"eggTableStatus\":%u,\"denTableStatus\":%u,\"eggTableChanges\":%u,\"tickMs\":%u,\"longestTickMs\":%u,\"fieldActors\":%u,\"fieldScanPasses\":%u,\"fieldScanBatchMs\":%u,\"radarTouchedAt\":%llu,\"craftCommits\":%u,\"craftRestoredSlots\":%u,\"zennyApplications\":%u,\"activeTab\":%u,\"uiFrames\":%u,\"uiErrors\":%u,\"iconApplications\":%u,\"textureLoaded\":%s}\n",battle::eggTableStatus.load(),battle::denTableStatus.load(),battle::eggTableChanges.load(),battle::tickDurationMs.load(),battle::longestTickMs.load(),battle::knownFieldCount.load(),battle::fieldScanPasses.load(),battle::fieldScanBatchMs.load(),battle::radarTouchAt.load(),battle::craftCommits.load(),battle::craftRestoredSlots.load(),battle::zennyApplications.load(),activeTab,uiFrames.load(),uiErrors.load(),ui::iconApplications,ui::loaded?"true":"false");fclose(f);}}
 
 std::string sha256(const void* data,ULONG length){
@@ -108,13 +76,29 @@ std::string sha256(const void* data,ULONG length){
  if(!ok)return {};char output[65]{};for(int i=0;i<32;i++)sprintf_s(output+i*2,3,"%02X",digest[i]);return output;
 }
 bool writable(const void* pointer,size_t size){MEMORY_BASIC_INFORMATION info{};return VirtualQuery(pointer,&info,sizeof(info))&&info.State==MEM_COMMIT&&(info.Protect&0xff)==PAGE_READWRITE&&reinterpret_cast<uintptr_t>(pointer)+size<=reinterpret_cast<uintptr_t>(info.BaseAddress)+info.RegionSize;}
+// The relabel is written in place inside the verified language block. Before each write the
+// slot must still hold exactly the original or Studio's own text; anything else means the
+// game replaced the block, so it is left untouched.
+bool ownedText(const char* target,const MenuTextPatch& patch){
+ size_t length=strlen(patch.original),modified=strlen(patch.modified);
+ if(!memcmp(target,patch.original,length+1))return true;
+ if(memcmp(target,patch.modified,modified))return false;
+ for(size_t i=modified;i<=length;++i)if(target[i])return false;
+ return true;
+}
 void setTexts(bool active,bool restoreAll=false){
- for(const auto& patch:kTexts){
-  auto target=reinterpret_cast<char*>(kTextBase+patch.offset);size_t length=strlen(patch.original);
-  if(!writable(target,length+1))continue;
-  const char* text=restoreAll||patch.conditional&&!active?patch.original:patch.modified;
+ if(!kMenuText)return;
+ for(const auto* patch:{&kMenuText->title,&kMenuText->description}){
+  auto target=reinterpret_cast<char*>(kTextBase+patch->offset);size_t length=strlen(patch->original);
+  if(!writable(target,length+1)||!ownedText(target,*patch))continue;
+  const char* text=restoreAll||!active?patch->original:patch->modified;
   memset(target,0,length+1);memcpy(target,text,strlen(text));
  }
+}
+// Exactly one supported language block must hash correctly at the verified address.
+const MenuTextBlock* identifyMenuText(){
+ for(const auto& block:kMenuTexts)if(writable(reinterpret_cast<void*>(kTextBase),block.size)&&sha256(reinterpret_cast<void*>(kTextBase),static_cast<ULONG>(block.size))==block.hash)return &block;
+ return nullptr;
 }
 bool soloCamp(void* self){return *reinterpret_cast<int*>(reinterpret_cast<char*>(self)+0x2b0)==0;}
 CampVector* campVector(void* self){return reinterpret_cast<CampVector*>(reinterpret_cast<char*>(self)+0x298);}
@@ -270,7 +254,7 @@ void choiceLabel(unsigned row,unsigned choice,char* out,size_t n){
  int f=feature(row);if(f<0||choice>=studio::rows(activeTab)[row].count){out[0]=0;return;}
  if(f>=29){studio::label(f,choice,out,n);return;}
  if(catalog::adjustable(f)){
-  if(choice!=1){snprintf(out,n,"%s",choice==0?"[ - ]":"[ + ]");return;}
+  if(choice!=1){i18n::copy(out,n,choice==0?"[ - ]":"[ + ]");return;}
   catalog::label(f,battle::settings[f],out,n);return;
  }
  catalog::label(f,studio::rows(activeTab)[row].values[choice],out,n);
@@ -280,7 +264,7 @@ void __fastcall choices(void* self,unsigned id,unsigned page){
  unsigned row=id-1001;int f=feature(row);if(f<0)return;
  auto view=gui(self);if(!view)return;
  using Label=void(__fastcall*)(void*,unsigned,unsigned,unsigned,const char*);
- for(unsigned c=0;c<3;++c){char text[40]{};
+ for(unsigned c=0;c<3;++c){char text[128]{};
   if(c<studio::rows(activeTab)[row].count)choiceLabel(row,c,text,sizeof(text));
   reinterpret_cast<Label>(base+0x6d4480)(view,0,row,c,text);
  }
@@ -289,7 +273,7 @@ void __fastcall labels(void* self){
  if(!modMode){originalLabels(self);return;}
  auto view=gui(self);if(!view)return;
  for(unsigned row=0;row<studio::Capacity;++row)
-  reinterpret_cast<void(__fastcall*)(void*,unsigned,unsigned,const char*)>(base+0x6d4a40)(view,0,row,feature(row)>=0?studio::rows(activeTab)[row].title:"");
+  reinterpret_cast<void(__fastcall*)(void*,unsigned,unsigned,const char*)>(base+0x6d4a40)(view,0,row,feature(row)>=0?studio::title(studio::rows(activeTab)[row]):"");
 }
 void tint(void* image,unsigned color){if(readable(image,0x154)&&field<uintptr_t>(image,0)==base+0x17be560)reinterpret_cast<void(__fastcall*)(void*,const unsigned*)>(base+0x10aff80)(image,&color);}
 void sizeBitmap(void* image,float width,float height){if(readable(image,0x154)&&field<uintptr_t>(image,0)==base+0x17be560){float dimensions[]{width,height};reinterpret_cast<void(__fastcall*)(void*,const float*)>(base+0x10af660)(image,dimensions);}}
@@ -353,7 +337,7 @@ void render(void* self){
    checkboxInk(widget,f>=0&&(catalog::adjustable(f)||studio::textStyle(f)));
   }
   for(unsigned c=0;c<3;++c){
-   auto message=readable(objects,12*8)?objects[9+c]:nullptr;char text[40]{};
+   auto message=readable(objects,12*8)?objects[9+c]:nullptr;char text[128]{};
    if(f>=0&&c<studio::rows(activeTab)[row].count)choiceLabel(row,c,text,sizeof(text));
    rawText(message,text);if(message)objectXY(message,(f>=0&&(catalog::adjustable(f)||studio::textStyle(f))?-90.f:-30.f)+c*330.f,0);
   }
@@ -419,11 +403,11 @@ void __fastcall guiTick(void* self){
  unsigned tab=field<unsigned>(self,0x608);if(tab<studio::Tabs&&tab!=activeTab)updateCategory(controller,tab);
  studio::poll();
  unsigned selected=field<unsigned>(controller,0x5a0);int f=feature(selected);
- char help[640]{};
- const char* description=f>=29?studio::help(f):f==19?catalog::prayerHelp(battle::settings[19]):f>=0?options[f].help:"";
- if(f==19)snprintf(help,sizeof(help),"%s%s",description,battle::settings[19]?"\nEffect strength depends on your Prayer Pot level.":"");
- else snprintf(help,sizeof(help),"%s   |   Q / E: category   |   Minus / Plus: adjust; middle: current value\n%s",studio::tabName(activeTab),description);
- if(f>=26&&f<=28){unsigned state=f==27?battle::denTableStatus.load():battle::eggTableStatus.load();if(state==1||state==3){size_t used=strlen(help);snprintf(help+used,sizeof(help)-used,"\n%s",state==1?"Waiting for the game tables.":"Conflicting table values: this control has not been applied.");}}
+ char help[2048]{};
+ const char* description=f>=29?studio::help(f):f==19?catalog::prayerHelp(battle::settings[19]):f>=0?i18n::text(i18n::Help0+f):"";
+ if(f==19)i18n::format(help,sizeof(help),"%s%s%s",description,battle::settings[19]?"\n":"",battle::settings[19]?i18n::text(i18n::PrayerStrength):"");
+ else i18n::format(help,sizeof(help),"%s   |   %s\n%s",studio::tabName(activeTab),i18n::text(i18n::HelpKeys),description);
+ if(f>=26&&f<=28){unsigned state=f==27?battle::denTableStatus.load():battle::eggTableStatus.load();if(state==1||state==3){size_t used=strlen(help);i18n::format(help+used,sizeof(help)-used,"\n%s",i18n::text(state==1?i18n::TableWaiting:i18n::TableConflict));}}
  if(helpCache[self]!=help){helpCache[self]=help;reinterpret_cast<void(__fastcall*)(void*,const char*)>(base+0x6d4980)(self,help);}safeRender(controller);openResetConfirmation(controller);
 }
 void __fastcall frame(void* self){originalFrame(self);}
@@ -464,7 +448,10 @@ DWORD WINAPI run(void*){
  wchar_t module[MAX_PATH];GetModuleFileNameW(reinterpret_cast<HMODULE>(&__ImageBase),module,MAX_PATH);
  std::wstring directory(module);directory.resize(directory.find_last_of(L"\\/"));logPath=directory+L"\\battle-runtime.log";statePath=directory+L"\\battle-state.json";stopPath=directory+L"\\battle.stop";
  log("Native Battle options starting (session-only test)");base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
- if(!runtimeguard::session(directory,kTextBase)||!writable(reinterpret_cast<void*>(kTextBase),kTextBytes)||sha256(reinterpret_cast<void*>(kTextBase),kTextBytes)!=kTextHash){log("Process or message-data verification failed; no changes");return 1;}
+ if(!runtimeguard::session(directory,kTextBase)||!(kMenuText=identifyMenuText())){log("Process or message-data verification failed; no changes");return 1;}
+ // Studio's own text follows the game's text language; unsupported languages use English.
+ i18n::game=i18n::fromUi(kMenuText->ui);
+ {char line[96];snprintf(line,sizeof(line),"Verified original menu text: game language %s, Studio text %s",kMenuText->code,i18n::languageCodes[i18n::game]);log(line);}
  ui::base=base;ui::directory=directory;
  battle::image=base;
  if(!verifyBattleProofs(base)){log("Battle code verification failed; no changes");return 3;}

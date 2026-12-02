@@ -8,6 +8,7 @@ void require(bool passed,const char* name){if(!passed){fprintf(stderr,"FAIL: %s\
 #include "battle_items_checks.inc"
 #include "economy_checks.inc"
 #include "egg_checks.inc"
+#include "tools_checks.inc"
 int main(){
  using namespace battle;
  auto block=reinterpret_cast<uintptr_t>(VirtualAlloc(nullptr,65536,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));require(block!=0,"allocate isolated fixtures");
@@ -82,6 +83,6 @@ int main(){
  VirtualProtect(reinterpret_cast<void*>(block),65536,protection,&protection);
  require(!accessible(1,4)&&!copyRead(0,nullptr,4),"invalid memory rejected");
  for(auto& s:settings)s=1;stop();bool off=true;for(auto& s:settings)off&=s==0;require(off&&saved.empty(),"disable all resets every feature");
- movementChecks();explorationChecks();inventoryChecks();battleItemsChecks();economyChecks();eggChecks();
+ movementChecks();explorationChecks();inventoryChecks();battleItemsChecks();economyChecks();eggChecks();toolsChecks();
  VirtualFree(reinterpret_cast<void*>(block),0,MEM_RELEASE);puts("All native Battle engine checks passed.");
 }

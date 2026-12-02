@@ -1,9 +1,7 @@
 #pragma once
+#include "menu_texts.h"
+// Address of the game's original Options-menu string block, passed in session.guard by the
+// launcher after it verified the block (any supported text language) by size and SHA-256.
 inline uintptr_t kTextBase=0;
-constexpr size_t kTextBytes=38087;
-constexpr char kTextHash[]="BD02CD7AA46356642264F4650C64DC583A4371B27A607D77D8E66FAADE5AA351";
-struct TextPatch {size_t offset;const char* original;const char* modified;bool conditional;};
-constexpr TextPatch kTexts[]={
-{22558,"Other Settings","Mods",true},
-{22527,"Adjust various other settings.","Kinship Studio battle controls",true},
-};
+// The language block this session verified; nullptr until run() matches one.
+inline const MenuTextBlock* kMenuText=nullptr;

@@ -24,8 +24,10 @@ Builds from source have fresh toolchain timestamps and hashes. The published 1.1
 - `bridge/`: minimal full-width LoadLibrary request bridge.
 - `shared/`: executable/session verification, atomic settings/profiles and verified backup service.
 - `assets/`: approved UI atlas/emblem and static supported-build verification template.
+- `tools/extract-menu-texts.py`: maintainer script that regenerates the per-language menu-text table (`battle/menu_texts.h` and the manifest `Texts`) read-only from the game's `message_*.arc` files.
+- `battle/i18n.h`: every Studio UI string in English, Japanese, Simplified Chinese, Traditional Chinese and Korean. Studio follows the game's text language; English is the fallback.
 - `installer/`: per-user installer, update/repair and owned-file uninstall policy.
 
-The launcher starts through Steam, waits for original menu resources, validates executable/routines/callback ownership, creates a backup, then loads both modules. PID plus process-creation guards and one-attempt markers bind each load to one game session. It never replaces the game's input DLL. The backup service runs only for that game session and a matching explicitly queued post-exit save restore.
+The launcher starts through Steam, waits for the original Options-menu text of whichever of the game's 14 text languages is loaded (exact size and SHA-256 per language, from `assets/manifest-template.json`), validates executable/routines/callback ownership, creates a backup, then loads both modules. PID plus process-creation guards and one-attempt markers bind each load to one game session. It never replaces the game's input DLL. The backup service runs only for that game session and a matching explicitly queued post-exit save restore.
 
 The exact tested Steam executable is required. Do not disable guards to support another game version. Trace and verify a new version independently before updating the validation template. See `USER-GUIDE.txt` for end-user instructions.

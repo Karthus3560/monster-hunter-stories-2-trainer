@@ -11,6 +11,9 @@ Game only opens Stories 2 through Steam without loading Studio into a new game.
 
 YOUR OPTIONS
 The in-game Inventory tab contains settings profiles and save backups.
+Inventory > More tools can add Zenny, refill items you already own, and set
+Studio's language. Studio follows the game's text language by default
+(English, Japanese, Chinese and Korean; other languages show English).
 Current saved options are restored when Restore last settings is enabled.
 Restores of save backups happen only after exiting the game and make a safety
 backup first. Wait for Steam Cloud to finish syncing before starting again.
