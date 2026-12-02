@@ -13,12 +13,12 @@
  #define AppGuid "{{E51718EA-3450-48D8-9C59-E51AE70E4D4B}"
  #define RegistryGuid "{E51718EA-3450-48D8-9C59-E51AE70E4D4B}"
  #define ProductName "Kinship Studio — Stories 2"
- #define SetupName "KinshipStudio-Launcher-1.1.0-Setup"
+ #define SetupName "KinshipStudio-Launcher-1.2.0-Setup"
 #endif
 [Setup]
 AppId={#AppGuid}
 AppName={#ProductName}
-AppVersion=1.1.0
+AppVersion=1.2.0
 AppPublisher=Ghaith Saad Jawad
 DefaultDirName={userpf}\Kinship Studio Launcher
 DefaultGroupName=Kinship Studio — Stories 2

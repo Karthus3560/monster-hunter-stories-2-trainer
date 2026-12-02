@@ -36,7 +36,7 @@ foreach($Runtime in @('microsoft.netcore.app.runtime.win-x64','microsoft.windows
 }
 $Files=[ordered]@{}
 Get-ChildItem -LiteralPath $PayloadRoot -Recurse -File | Where-Object Name -ne 'launcher-install.json' | ForEach-Object {$Files[[IO.Path]::GetRelativePath($PayloadRoot,$_.FullName)]=(Get-FileHash -LiteralPath $_.FullName).Hash}
-@{Id='KinshipStudio.NativeLauncher.E51718EA-3450-48D8-9C59-E51AE70E4D4B';Version='1.1.0';Files=$Files} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $PayloadRoot 'launcher-install.json') -Encoding utf8NoBOM
+@{Id='KinshipStudio.NativeLauncher.E51718EA-3450-48D8-9C59-E51AE70E4D4B';Version='1.2.0';Files=$Files} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $PayloadRoot 'launcher-install.json') -Encoding utf8NoBOM
 if($Installer){
  if(-not $InnoCompiler){$InnoCompiler=@((Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'),(Join-Path $env:LOCALAPPDATA 'Programs/Inno Setup 6/ISCC.exe')) | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1}
  if(-not $InnoCompiler){throw 'Install Inno Setup 6 or pass -InnoCompiler.'}
