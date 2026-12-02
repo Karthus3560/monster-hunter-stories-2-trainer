@@ -26,4 +26,14 @@ File.WriteAllText(Path.Combine(folder,"battle-state.json"),"{\"installed\":true,
 File.WriteAllText(Path.Combine(folder,"battle-state.json"),"{\"installed\":true,\"compatible\":false}");Check(!NativeSession.Report(folder,"battle-state.json"),"an incompatible native report cannot appear ready");
 File.WriteAllText(Path.Combine(folder,"battle-state.json"),"{\"installed\":");Check(!NativeSession.Report(folder,"battle-state.json"),"a partially written report is never mistaken for success");
 Check(!LaunchCoordinator.RuntimeRoot.Contains("AppData",StringComparison.OrdinalIgnoreCase),"native modules stage outside the rejected AppData path");
+var template=JsonSerializer.Deserialize<PackageManifest>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","..","assets","manifest-template.json")))!;
+Check(template.Texts.Count==14&&template.Texts.Select(t=>t.Language).Distinct().Count()==14&&new[]{"eng","jpn","chS","chT","kor"}.All(l=>template.Texts.Any(t=>t.Language==l)),"the package verifies the original menu text for all 14 game languages");
+Check(template.Texts.Single(t=>t.Language=="eng") is {Size:38087,Hash:"BD02CD7AA46356642264F4650C64DC583A4371B27A607D77D8E66FAADE5AA351"},"English verification is unchanged from the released build");
+Check(template.Texts.All(t=>t.Needle.Length==512&&t.Hash.Length==64&&t.Size>256)&&template.Texts.Select(t=>t.Needle).Distinct().Count()==14,"every language has a distinct scan needle and full hash");
+var korean=Encoding.UTF8.GetBytes("기타 설정\0게임 메뉴");var english=Encoding.UTF8.GetBytes("Other Settings\0Menu");
+var blocks=new List<TextBlock>{new("eng",english.Length,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(english)),""),new("kor",korean.Length,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(korean)),"")};
+byte[]? Memory(byte[] data,int size)=>size<=data.Length?data[..size]:throw new IOException("read past block");
+Check(Session.Identify(blocks,size=>Memory(korean,size))?.Language=="kor","a Korean game is identified by its own verified block");
+Check(Session.Identify(blocks,size=>Memory(english,size))?.Language=="eng","an English game is still identified");
+var altered=(byte[])korean.Clone();altered[0]^=1;Check(Session.Identify(blocks,size=>Memory(altered,size))==null,"altered menu text in any language is refused");
 Console.WriteLine($"{checks} launcher checks passed. Fixture retained: {folder}");

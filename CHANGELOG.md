@@ -1,3 +1,10 @@
+# Native Studio Launcher 1.2.0 (pre-release) - 2 December 2026
+
+- Fixed: Studio now loads when the game's text language is Chinese (Simplified or Traditional), Korean, Japanese or any other supported language. The launcher previously waited only for the English menu text, so other languages timed out with "Original menu text did not become available". It now verifies the original menu text of whichever of the game's 14 languages is loaded, with the same exact size and SHA-256 checks.
+- Studio's own menus, values and help text follow the game's language (English, Japanese, Simplified Chinese, Traditional Chinese, Korean; other languages show English). All Studio strings are in one table, `native/battle/i18n.h`.
+- New Inventory > More tools page: Add Zenny (+10,000 / +100,000 / +1,000,000, capped at 9,999,999), Refill battle items and Refill owned materials (only stacks you already own, up to their natural limit), and a Studio language choice (Game language / English).
+- Localized text is never cut in the middle of a character, and the in-place Options relabel is skipped if the game has replaced that text.
+
 # Native Studio Launcher 1.1.0 — 21 October 2026
 
 - New self-contained Windows launcher with Steam detection, Browse and normal game startup.

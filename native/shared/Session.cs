@@ -7,7 +7,11 @@ using System.Text;
 namespace KinshipNative;
 internal record Proof(long Offset,string Bytes);
 internal record Slot(long Table,int Index,long Expected);
-internal record PackageManifest(Dictionary<string,string> Files,List<Proof> Proofs,List<Slot> BattleSlots,List<Slot> IconSlots,string TextHash,int TextSize,string TextNeedle);
+// One original Options-menu string block per game text language. The game loads only the
+// block for its current language; Studio accepts exactly one verified block, whichever it is.
+internal record TextBlock(string Language,int Size,string Hash,string Needle);
+internal record PackageManifest(Dictionary<string,string> Files,List<Proof> Proofs,List<Slot> BattleSlots,List<Slot> IconSlots,List<TextBlock> Texts);
+internal record TextMatch(long Address,TextBlock Block);
 internal static class Session
 {
  public const string GameHash="AC73BBA1019F09DE83CA8466C4856B3937E9D63972F5FBCA2BCBC670437B7DA9";
@@ -32,17 +36,26 @@ internal static class Session
  [DllImport("kernel32")] static extern nuint VirtualQueryEx(nint h,nint address,out Mbi info,nuint size);
  [DllImport("kernel32")] static extern bool CloseHandle(nint h);
  static byte[] Read(nint h,long address,int count){var bytes=new byte[count];if(!ReadProcessMemory(h,(nint)address,bytes,(nuint)count,out var got)||got!=(nuint)count)throw new IOException("A required game memory read failed.");return bytes;}
- static long Text(nint h,PackageManifest m){var needle=Convert.FromHexString(m.TextNeedle);var found=new HashSet<long>();
+ // Returns the verified language block at an address, or null. A wrong-sized read past the
+ // end of a block simply fails to match; it never selects a different language.
+ internal static TextBlock? Identify(IEnumerable<TextBlock> blocks,Func<int,byte[]?> read){
+  foreach(var block in blocks){byte[]? bytes;try{bytes=read(block.Size);}catch(IOException){continue;}
+   if(bytes!=null&&bytes.Length==block.Size&&Convert.ToHexString(SHA256.HashData(bytes))==block.Hash)return block;}
+  return null;
+ }
+ static TextMatch? Text(nint h,PackageManifest m){
+  if(m.Texts==null||m.Texts.Count==0)throw new IOException("Installed module verification failed. Repair Kinship Studio with its installer.");
+  var needles=m.Texts.Select(t=>(Block:t,Bytes:Convert.FromHexString(t.Needle))).ToArray();int overlap=needles.Max(n=>n.Bytes.Length);var found=new Dictionary<long,TextBlock>();
   for(long address=65536;address<0x7fffffff0000;){
    if(VirtualQueryEx(h,(nint)address,out var info,(nuint)Marshal.SizeOf<Mbi>())==0)break;
    long start=info.BaseAddress,length=(long)info.RegionSize;if(length<=0||start+length<=address)break;
    if(info.State==0x1000&&info.Type==0x20000&&(info.Protect&0x100)==0&&((info.Protect&0xff)==4||(info.Protect&0xff)==8))for(long off=0;off<length;off+=1048576){
-    int size=(int)Math.Min(1048576+needle.Length,length-off);var bytes=new byte[size];if(!ReadProcessMemory(h,(nint)(start+off),bytes,(nuint)size,out var got))continue;
-    for(int cursor=0;cursor<(int)got;){int index=bytes.AsSpan(cursor,(int)got-cursor).IndexOf(needle);if(index<0)break;long at=start+off+cursor+index;
-     try{if(Convert.ToHexString(SHA256.HashData(Read(h,at,m.TextSize)))==m.TextHash)found.Add(at);}catch(IOException){}cursor+=index+1;
+    int size=(int)Math.Min(1048576+overlap,length-off);var bytes=new byte[size];if(!ReadProcessMemory(h,(nint)(start+off),bytes,(nuint)size,out var got))continue;
+    foreach(var (block,needle) in needles)for(int cursor=0;cursor<(int)got;){int index=bytes.AsSpan(cursor,(int)got-cursor).IndexOf(needle);if(index<0)break;long at=start+off+cursor+index;
+     try{if(Convert.ToHexString(SHA256.HashData(Read(h,at,block.Size)))==block.Hash)found[at]=block;}catch(IOException){}cursor+=index+1;
     }
    }address=start+length;
-  }if(found.Count>1)throw new IOException("Ambiguous original menu text; no modules loaded.");return found.Count==1?found.Single():0;
+  }if(found.Count>1)throw new IOException("Ambiguous original menu text; no modules loaded.");return found.Count==1?new TextMatch(found.Keys.Single(),found.Values.Single()):null;
  }
  public static PackageManifest Manifest(){var m=JsonSerializer.Deserialize<PackageManifest>(File.ReadAllText(Path.Combine(Package,"manifest.json")))!;foreach(var (name,hash) in m.Files){if(Path.GetFileName(name)!=name||Hash(Path.Combine(Package,name))!=hash)throw new IOException("Installed module verification failed. Repair Kinship Studio with its installer.");}return m;}
  public static int Prepare(int pid,long creation,string game,string? stagingFolder=null,Action<string>? status=null,CancellationToken cancellation=default){
@@ -53,11 +66,12 @@ internal static class Session
   if(process.Modules.Cast<ProcessModule>().Any(m=>m.ModuleName is "KinshipNativeBattleV2.dll" or "KinshipCampIcon.dll"))throw new IOException("A Studio module is already loaded. No duplicate was loaded.");
   var m=Manifest();var folder=stagingFolder??Folder(pid,creation);Directory.CreateDirectory(folder);Ordinary(folder);
   if(File.Exists(Path.Combine(folder,"package-attempt.json")))throw new IOException("This game session already had an automatic load attempt.");
-  nint h=OpenProcess(0x410,false,pid);if(h==0)throw new IOException("Cannot inspect the game session.");long text=0;
+  nint h=OpenProcess(0x410,false,pid);if(h==0)throw new IOException("Cannot inspect the game session.");TextMatch? text=null;
   try{
    status?.Invoke("Waiting for the game's menus to become available…");
-   for(int tries=0;tries<45;tries++){cancellation.ThrowIfCancellationRequested();if(process.HasExited)return 2;text=Text(h,m);if(text!=0)break;Thread.Sleep(3000);}
-   if(text==0)throw new IOException("Original menu text did not become available. Restart the game to retry.");
+   for(int tries=0;tries<45;tries++){cancellation.ThrowIfCancellationRequested();if(process.HasExited)return 2;text=Text(h,m);if(text!=null)break;Thread.Sleep(3000);}
+   if(text==null)throw new IOException("Original menu text did not become available. Restart the game to retry.");
+   status?.Invoke($"Game text language detected: {text.Block.Language}.");
    long image=process.MainModule!.BaseAddress;
    foreach(var proof in m.Proofs){var expected=Convert.FromHexString(proof.Bytes);if(!Read(h,image+proof.Offset,expected.Length).SequenceEqual(expected))throw new IOException("Unsupported game routines; no modules loaded.");}
    foreach(var slot in m.BattleSlots.Concat(m.IconSlots))if(BitConverter.ToInt64(Read(h,image+slot.Table+slot.Index*8,8))!=image+slot.Expected)throw new IOException("Another mod owns a required menu callback.");
@@ -65,9 +79,9 @@ internal static class Session
   status?.Invoke("Creating a verified save backup…");
   var saves=Service.ResolveSaves(game);if(saves!=null){var store=new BackupStore(Path.Combine(Data,"backups"),saves,()=>Running(game));store.Create();Service.Index(store);}
   foreach(var name in m.Files.Keys){File.Copy(Path.Combine(Package,name),Path.Combine(folder,name),false);if(Hash(Path.Combine(folder,name))!=m.Files[name])throw new IOException("Session module copy failed verification.");}
-  Prefs.Text(Path.Combine(folder,"session.guard"),$"KSNSESSION1 {pid} {creation} {text:x}");
+  Prefs.Text(Path.Combine(folder,"session.guard"),$"KSNSESSION1 {pid} {creation} {text.Address:x}");
   bool resume=!File.Exists(Path.Combine(Data,"autoload.enabled"))||File.ReadAllText(Path.Combine(Data,"autoload.enabled")).Trim()=="1";
   if(resume)foreach(var file in new[]{"last.bin","last.bin.previous"})try{var values=Prefs.Decode(File.ReadAllBytes(Path.Combine(Data,file)));Prefs.Text(Path.Combine(folder,"resume-settings.txt"),pid+" "+string.Join(' ',values));break;}catch(IOException){}catch(InvalidDataException){}
-  Prefs.Text(Path.Combine(folder,"package-attempt.json"),JsonSerializer.Serialize(new{pid,creation,Time=DateTimeOffset.UtcNow}));Log("Verified game session prepared "+pid);return 0;
+  Prefs.Text(Path.Combine(folder,"package-attempt.json"),JsonSerializer.Serialize(new{pid,creation,Time=DateTimeOffset.UtcNow}));Log($"Verified game session prepared {pid} (game text language {text.Block.Language})");return 0;
  }
 }

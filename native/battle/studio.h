@@ -5,18 +5,20 @@ namespace studio {
 // remain unchanged; all quick controls share their original settings.
 inline constexpr unsigned Tabs=catalog::Tabs+1,Capacity=6,InventoryTab=6;
 inline constexpr catalog::Row mainRows[]{
- {0,2,{0,1},"Rider health"},{1,2,{0,1},"Monstie health"},
- {2,2,{0,1},"Full Kinship"},{8,3,{},"Battle speed"},
- {15,2,{0,1},"Map radar"},{40,1,{},"Reset all options"}
+ {0,2,{0,1},i18n::Title0},{1,2,{0,1},i18n::Title1},
+ {2,2,{0,1},i18n::Title2},{8,3,{},i18n::Title8},
+ {15,2,{0,1},i18n::Title15},{40,1,{},i18n::TitleResetAll}
 };
-inline const char* tabName(unsigned tab){return tab==0?"Main":tab<Tabs?catalog::tabNames[tab-1]:"";}
+inline const char* tabName(unsigned tab){return tab==0?i18n::text(i18n::TabMain):tab<Tabs?i18n::text(catalog::tabNames[tab-1]):"";}
+inline const char* title(const catalog::Row& row){return i18n::text(row.title);}
 inline unsigned tabIcon(unsigned tab){return tab==0?7:tab<Tabs?catalog::tabIcons[tab-1]:0;}
 inline constexpr float tabX(unsigned tab){return 458.f+148.f*tab;}
 inline constexpr float tabScale=.35f;
 inline std::wstring data,directory;
 inline unsigned page=0,profile=0,backup=0;
 inline bool autoload=true;
-inline std::string notice="Settings are saved automatically.";
+inline std::string notice=i18n::text(i18n::NoticeAutosave);
+inline void say(unsigned id){notice=i18n::text(id);}
 struct Backup{std::string id,date,summary;};
 inline std::vector<Backup> backups;
 inline unsigned long long requestId=0,lastPoll=0,armedUntil=0;
@@ -39,32 +41,39 @@ inline bool prefsWrite(const std::wstring& path){
  std::array<unsigned,29> previous{};if(prefsRead(path,previous))CopyFileW(path.c_str(),(path+L".previous").c_str(),FALSE);
  return atomic(path,bytes,160);
 }
-inline bool persist(){bool ok=prefsWrite(data+L"\\last.bin");if(!ok)notice="Settings could not be saved. Check the native data folder.";return ok;}
+inline bool persist(){bool ok=prefsWrite(data+L"\\last.bin");if(!ok)say(i18n::NoticeSaveFailed);return ok;}
 inline void resetAll(){
  for(auto& value:battle::settings)value=0;
- if(persist())notice="All 29 gameplay options reset to Off / Normal. Profiles and backups kept.";
+ if(persist())say(i18n::NoticeResetDone);
 }
 inline std::wstring profilePath(){return data+L"\\profiles\\slot"+std::to_wstring(profile+1)+L".bin";}
 inline void restorePreferences(){
- if(!autoload){notice="Saved settings are kept. Options start at Off / Normal.";return;}
+ if(!autoload){say(i18n::NoticeAutoloadDisabled);return;}
  std::array<unsigned,29> values{};bool ok=prefsRead(data+L"\\last.bin",values);if(!ok){ok=prefsRead(data+L"\\last.bin.previous",values);prefsRecovered=ok;}
- if(ok){for(unsigned f=0;f<29;++f)battle::settings[f]=values[f];if(prefsRecovered)notice="Recovered the previous valid settings file.";}
- else notice="No valid saved settings were found. Current defaults are active.";
+ if(ok){for(unsigned f=0;f<29;++f)battle::settings[f]=values[f];if(prefsRecovered)say(i18n::NoticeRecovered);}
+ else say(i18n::NoticeNoSaved);
 }
+// Studio follows the game's text language unless the user chose English in More tools.
+inline void loadLanguage(){FILE* file=nullptr;_wfopen_s(&file,(data+L"\\studio-language.txt").c_str(),L"r");i18n::englishOnly=false;if(file){i18n::englishOnly=fgetc(file)=='E';fclose(file);}}
 inline void initialize(const std::wstring& session){
- directory=session;wchar_t appdata[MAX_PATH]{};GetEnvironmentVariableW(L"LOCALAPPDATA",appdata,MAX_PATH);data=std::wstring(appdata)+L"\\KinshipStudioNative\\data";
+ say(i18n::NoticeAutosave);directory=session;wchar_t appdata[MAX_PATH]{};GetEnvironmentVariableW(L"LOCALAPPDATA",appdata,MAX_PATH);data=std::wstring(appdata)+L"\\KinshipStudioNative\\data";
  CreateDirectoryW(data.c_str(),nullptr);CreateDirectoryW((data+L"\\profiles").c_str(),nullptr);
  FILE* file=nullptr;_wfopen_s(&file,(data+L"\\autoload.enabled").c_str(),L"r");if(file){autoload=fgetc(file)=='1';fclose(file);}
+ loadLanguage();
  restorePreferences();
 }
-inline const catalog::Row home[]{ {20,2,{0,1},"Preserve battle items"},{25,2,{0,1},"Preserve crafting materials"},{29,2,{0,1},"Restore last settings"},{30,1,{},"Settings profiles"},{31,1,{},"Save backups"} };
-inline const catalog::Row profiles[]{ {32,3,{},"Selected profile"},{33,3,{},"Profile actions"} };
-inline const catalog::Row backupRows[]{ {35,3,{},"Selected backup"},{36,1,{},"Create a save backup"},{37,1,{},"Verify selected backup"},{38,3,{},"Restore after exiting game"},{39,1,{},"Return to Inventory"} };
-inline const catalog::Row* rows(unsigned tab){return tab==0?mainRows:tab==InventoryTab?(page?(page==1?profiles:backupRows):home):tab<Tabs?catalog::rows[tab-1]:nullptr;}
-inline unsigned count(unsigned tab){return tab==0?6u:tab==InventoryTab?(page==1?2u:5u):tab<Tabs?catalog::counts[tab-1]:0;}
+// Inventory pages: 0 home, 1 profiles, 2 backups, 3 more tools (one-time actions).
+inline constexpr unsigned HomePage=0,ProfilePage=1,BackupPage=2,ToolsPage=3;
+inline const catalog::Row home[]{ {20,2,{0,1},i18n::Title20},{25,2,{0,1},i18n::Title25},{29,2,{0,1},i18n::TitleRestoreLast},{30,1,{},i18n::TitleProfiles},{31,1,{},i18n::TitleBackups},{41,1,{},i18n::TitleMoreTools} };
+inline const catalog::Row profiles[]{ {32,3,{},i18n::TitleSelectedProfile},{33,3,{},i18n::TitleProfileActions} };
+inline const catalog::Row backupRows[]{ {35,3,{},i18n::TitleSelectedBackup},{36,1,{},i18n::TitleCreateBackup},{37,1,{},i18n::TitleVerifyBackup},{38,3,{},i18n::TitleRestoreBackup},{39,1,{},i18n::TitleReturnInventory} };
+inline const catalog::Row toolRows[]{ {42,3,{},i18n::TitleAddZenny},{43,1,{},i18n::TitleRefillItems},{44,1,{},i18n::TitleRefillMaterials},{45,2,{},i18n::TitleLanguage},{39,1,{},i18n::TitleReturnInventory} };
+inline constexpr int zennyAmounts[]{10000,100000,1000000};
+inline const catalog::Row* rows(unsigned tab){return tab==0?mainRows:tab==InventoryTab?(page==ProfilePage?profiles:page==BackupPage?backupRows:page==ToolsPage?toolRows:home):tab<Tabs?catalog::rows[tab-1]:nullptr;}
+inline unsigned count(unsigned tab){return tab==0?6u:tab==InventoryTab?(page==ProfilePage?2u:page==BackupPage||page==ToolsPage?5u:6u):tab<Tabs?catalog::counts[tab-1]:0;}
 inline bool textStyle(int f){return f>=30;}
-inline bool action(int f){return f==30||f==31||f==33||f==36||f==37||f==38||f==39||f==40;}
-inline int selection(int f){return action(f)?-1:f==29?(autoload?1:0):1;}
+inline bool action(int f){return f==30||f==31||f==33||f==36||f==37||f==38||f==39||f==40||(f>=41&&f<=44);}
+inline int selection(int f){return action(f)?-1:f==29?(autoload?1:0):f==45?(i18n::englishOnly?1:0):1;}
 inline int selected(unsigned tab,unsigned row,unsigned current){
  if(row>=count(tab))return -1;const auto& r=rows(tab)[row];
  if(r.feature>=29)return static_cast<int>(selection(r.feature));
@@ -84,35 +93,51 @@ inline void poll(){
  _wfopen_s(&file,(directory+L"\\response.tsv").c_str(),L"rb");if(file){char buffer[512]{};fread(buffer,1,511,file);fclose(file);std::string response=buffer;auto first=response.find('\t'),second=response.find('\t',first==std::string::npos?0:first+1);if(first!=std::string::npos&&second!=std::string::npos&&strtoull(response.substr(0,first).c_str(),nullptr,10)==requestId)notice=response.substr(second+1);}
 }
 inline void label(int f,unsigned choice,char* out,size_t size){
- if(f==29){snprintf(out,size,"%s",choice?"On":"Off");return;}
- if(f==32||f==35){if(choice!=1){snprintf(out,size,"%s",choice?"[ + ]":"[ - ]");return;}
-  if(f==32){std::array<unsigned,29> values{};snprintf(out,size,"Slot %u%s",profile+1,prefsRead(profilePath(),values)?"":" (empty)");}
-  else snprintf(out,size,"%s",backups.empty()?"No backups":backups[backup].date.c_str());return;
+ using namespace i18n;
+ if(f==29){copy(out,size,text(choice?ValueOn:ValueOff));return;}
+ if(f==32||f==35){if(choice!=1){copy(out,size,choice?"[ + ]":"[ - ]");return;}
+  if(f==32){std::array<unsigned,29> values{};format(out,size,text(SlotFormat),profile+1,prefsRead(profilePath(),values)?"":text(SlotEmpty));}
+  else copy(out,size,backups.empty()?text(NoBackups):backups[backup].date.c_str());return;
  }
- const char* text=f==40?"Reset all":f==30?"Open profiles":f==31?"Open backups":f==33?(choice==0?"Load":choice==1?"Save":"Back"):f==36?"Create":f==37?"Verify":f==38?(choice==0?"Arm":choice==1?"Confirm":"Cancel"):"Back";
- snprintf(out,size,"%s",text);
+ if(f==42){format(out,size,"+%d",zennyAmounts[std::min(choice,2u)]);return;}
+ unsigned id=f==40?ButtonResetAll:f==30||f==31||f==41?ButtonOpen:f==33?(choice==0?ButtonLoad:choice==1?ButtonSave:ButtonBack):f==36?ButtonCreate:f==37?ButtonVerify:f==38?(choice==0?ButtonArm:choice==1?ButtonConfirm:ButtonCancel):f==43||f==44?ButtonRefill:f==45?(choice?ButtonEnglish:ButtonGameLanguage):ButtonBack;
+ copy(out,size,text(id));
 }
 inline void request(unsigned action){
- if(GetFileAttributesW((directory+L"\\request.txt").c_str())!=INVALID_FILE_ATTRIBUTES){notice="Please wait for the previous backup action.";return;}
- if(action!=1&&action!=4&&backups.empty()){notice="There is no backup selected.";return;}
+ if(GetFileAttributesW((directory+L"\\request.txt").c_str())!=INVALID_FILE_ATTRIBUTES){say(i18n::NoticeWaitPrevious);return;}
+ if(action!=1&&action!=4&&backups.empty()){say(i18n::NoticeNoBackupSelected);return;}
  requestId=GetTickCount64();char message[256]{};snprintf(message,sizeof(message),"KSNREQUEST1 %u %llu %llu %u %s -",GetCurrentProcessId(),runtimeguard::creation,requestId,action,(action==1||action==4)?"-":backups[backup].id.c_str());
- if(atomic(directory+L"\\request.txt",message,static_cast<unsigned>(strlen(message))))notice="Working... please wait.";else notice="Could not send the backup request.";
+ if(atomic(directory+L"\\request.txt",message,static_cast<unsigned>(strlen(message))))say(i18n::NoticeWorking);else say(i18n::NoticeRequestFailed);
+}
+inline void runTool(int f,unsigned choice){
+ using battle::ToolResult;char message[256]{};
+ if(f==42){int added=0,wallet=0;auto result=battle::addZenny(zennyAmounts[std::min(choice,2u)],added,wallet);
+  if(result==ToolResult::Applied){i18n::format(message,sizeof(message),i18n::text(i18n::NoticeZennyAdded),added,wallet);notice=message;}
+  else say(result==ToolResult::AlreadyFull?i18n::NoticeZennyFull:i18n::NoticeNeedSave);return;}
+ unsigned refilled=0;auto result=f==43?battle::refillBattleItems(refilled):battle::refillMaterials(refilled);
+ if(result==ToolResult::Applied){i18n::format(message,sizeof(message),i18n::text(i18n::NoticeRefilled),refilled);notice=message;}
+ else say(result==ToolResult::AlreadyFull?i18n::NoticeNothingToRefill:i18n::NoticeNeedSave);
 }
 inline void activate(int f,unsigned choice){
+ using namespace i18n;
  if(f==40)return; // UI requests the native modal; only its confirmed callback calls resetAll().
- if(f==29){autoload=choice!=0;char value=autoload?'1':'0';if(!atomic(data+L"\\autoload.enabled",&value,1))notice="Startup preference could not be saved.";else notice=autoload?"Your saved options will be restored next time.":"Next launch starts at Off / Normal. Saved profiles are kept.";}
- else if(f==30||f==31){page=f==30?1:2;lastPoll=0;poll();}
+ if(f==29){autoload=choice!=0;char value=autoload?'1':'0';if(!atomic(data+L"\\autoload.enabled",&value,1))say(NoticePreferenceFailed);else say(autoload?NoticeAutoloadOn:NoticeAutoloadOff);}
+ else if(f==30||f==31||f==41){page=f==30?ProfilePage:f==31?BackupPage:ToolsPage;lastPoll=0;poll();}
  else if(f==32){if(choice==0&&profile)--profile;if(choice==2&&profile<4)++profile;}
- else if(f==33){if(choice==2){page=0;return;}if(choice==1){notice=prefsWrite(profilePath())?"Profile saved.":"Profile could not be saved.";}else{std::array<unsigned,29> values{};if(!prefsRead(profilePath(),values)){notice="Profile is empty or failed verification. Current settings kept.";return;}for(unsigned i=0;i<29;++i)battle::settings[i]=values[i];if(persist())notice="Profile loaded and saved as your current settings.";}}
+ else if(f==33){if(choice==2){page=HomePage;return;}if(choice==1){say(prefsWrite(profilePath())?NoticeProfileSaved:NoticeProfileSaveFailed);}else{std::array<unsigned,29> values{};if(!prefsRead(profilePath(),values)){say(NoticeProfileEmpty);return;}for(unsigned i=0;i<29;++i)battle::settings[i]=values[i];if(persist())say(NoticeProfileLoaded);}}
  else if(f==35){if(choice==0&&backup)--backup;if(choice==2&&backup+1<backups.size())++backup;armedUntil=0;}
  else if(f==36)request(1);
  else if(f==37)request(2);
- else if(f==38){if(choice==2){armedUntil=0;request(4);}else if(backups.empty())notice="Create a backup first.";else if(choice==0){armedId=backups[backup].id;armedUntil=GetTickCount64()+15000;notice="Armed for 15 seconds. Confirm to restore this backup AFTER exiting the game.";}else if(GetTickCount64()<armedUntil&&armedId==backups[backup].id){armedUntil=0;request(3);}else notice="Select Arm first, then Confirm within 15 seconds.";}
- else if(f==39){page=0;armedUntil=0;}
+ else if(f==38){if(choice==2){armedUntil=0;request(4);}else if(backups.empty())say(NoticeCreateBackupFirst);else if(choice==0){armedId=backups[backup].id;armedUntil=GetTickCount64()+15000;say(NoticeArmed);}else if(GetTickCount64()<armedUntil&&armedId==backups[backup].id){armedUntil=0;request(3);}else say(NoticeArmFirst);}
+ else if(f==39){page=HomePage;armedUntil=0;}
+ else if(f>=42&&f<=44)runTool(f,choice);
+ else if(f==45){englishOnly=choice!=0;char value=englishOnly?'E':'G';if(!atomic(data+L"\\studio-language.txt",&value,1))say(NoticePreferenceFailed);else say(englishOnly?NoticeEnglish:NoticeFollowGame);}
 }
 inline const char* help(int f){
- if(f==40){static std::string resetHelp;resetHelp="Open confirmation to reset all 29 gameplay controls to Off / Normal. Choose No to cancel. Profiles and backups are kept.\n"+notice;return resetHelp.c_str();}
- static std::string description;description=f==29?"Restore your saved options when the game starts. Off starts at Off / Normal; Studio stays available in Camp.":f==30?"Save or load five profiles. Your last-used settings are saved automatically.":f==31?"Browse verified save backups, create one, or queue a restore for after the game exits.":f==32?"Choose one of five profile slots. Profiles contain the 29 existing gameplay controls.":f==33?"Load the selected profile, save your current settings into it, or return.":f==35?(backups.empty()?"No save backups yet.":backups[backup].date+" | "+backups[backup].summary):f==36?"Copy and verify current save files. Wait for the game to finish saving first.":f==37?"Check every selected backup file against its recorded hash.":f==38?"Arm, then Confirm: restore the selected backup only AFTER the game closes. Current saves get a safety backup. Cancel removes a queued restore.":"Return to the Inventory controls.";
+ using namespace i18n;
+ static std::string description;
+ if(f==35)description=backups.empty()?text(StudioHelpNoBackups):backups[backup].date+" | "+backups[backup].summary;
+ else description=text(f==40?StudioHelpReset:f==29?StudioHelpRestoreLast:f==30?StudioHelpProfiles:f==31?StudioHelpBackups:f==32?StudioHelpSelectedProfile:f==33?StudioHelpProfileActions:f==36?StudioHelpCreateBackup:f==37?StudioHelpVerifyBackup:f==38?StudioHelpRestoreBackup:f==41?StudioHelpTools:f==42?StudioHelpZenny:f==43?StudioHelpRefillItems:f==44?StudioHelpRefillMaterials:f==45?StudioHelpLanguage:StudioHelpReturn);
  description+="\n"+notice;return description.c_str();
 }
 }
